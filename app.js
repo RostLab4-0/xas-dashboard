@@ -6,6 +6,7 @@ const state = {
   columns: [],
   xColumn: "",
   yColumns: [],
+  fileSearch: "",
   zoom: 1,
   offset: 0,
 };
@@ -15,6 +16,7 @@ const sourceSelect = $("source");
 const yearSelect = $("year");
 const tripSelect = $("trip");
 const fileSelect = $("file");
+const fileSearchInput = $("file-search");
 const xSelect = $("x-column");
 const yList = $("y-columns");
 const colors = ["#36c2c7", "#e8a45d", "#b897ff", "#ee7187", "#79c77d", "#79aef2"];
@@ -37,7 +39,16 @@ function tripsFor(source, year) {
 
 function currentTrip() { return tripsFor(sourceSelect.value, yearSelect.value).find((item) => item.trip === tripSelect.value); }
 
-function currentFile() { return state.files.find((file) => file.relativePath === fileSelect.value); }
+function currentFile() {
+  const file = state.files.find((item) => item.relativePath === fileSelect.value);
+  const trip = currentTrip();
+  return file && trip ? { ...file, source: trip.source, year: trip.year, trip: trip.trip } : file;
+}
+
+function visibleFiles() {
+  const query = state.fileSearch.trim().toLowerCase();
+  return state.files.filter((file) => !query || file.relativePath.toLowerCase().includes(query));
+}
 
 function updateFilters() {
   const sources = unique(state.manifest.trips.map((item) => item.source));
@@ -50,14 +61,19 @@ function updateFilters() {
   const trip = trips.some((item) => item.trip === tripSelect.value) ? tripSelect.value : trips[0]?.trip;
   setOptions(tripSelect, trips.map((item) => item.trip), trip);
   state.files = currentTrip()?.files ?? [];
-  const file = state.files.some((item) => item.relativePath === fileSelect.value) ? fileSelect.value : state.files[0]?.relativePath;
-  setOptions(fileSelect, state.files.map((item) => item.relativePath), file);
+  updateFileOptions();
+}
+
+function updateFileOptions() {
+  const files = visibleFiles();
+  const file = files.some((item) => item.relativePath === fileSelect.value) ? fileSelect.value : files[0]?.relativePath;
+  setOptions(fileSelect, files.map((item) => item.relativePath), file);
   loadFile();
 }
 
 function loadFile() {
   const file = currentFile();
-  const preview = file ? state.previews.previews[file.relativePath] : null;
+  const preview = file ? state.previews?.previews?.[file.relativePath] : null;
   state.rows = preview?.rows ?? [];
   state.columns = preview?.columns ?? file?.columns ?? [];
   state.xColumn = state.columns.includes(xSelect.value) ? xSelect.value : state.columns.find((name) => /energy|ener|x/i.test(name)) ?? state.columns[0] ?? "";
@@ -67,9 +83,24 @@ function loadFile() {
   renderYColumns();
   state.zoom = 1;
   state.offset = 0;
-  $("file-summary").textContent = file ? `${file.format} · ${file.bytes.toLocaleString()} bytes · ${state.rows.length} preview rows · ${state.columns.length} columns` : "No file selected";
-  $("status").textContent = file ? `${state.manifest.summary.files.toLocaleString()} indexed files` : "No file selected";
+  const previewText = preview ? `${state.rows.length} preview rows` : "metadata only; preview not published";
+  $("file-summary").textContent = file ? `${file.format} · ${file.bytes.toLocaleString()} bytes · ${previewText} · ${state.columns.length} columns` : "No file selected";
+  $("status").textContent = file ? `${state.manifest.summary.files.toLocaleString()} indexed files · ${visibleFiles().length.toLocaleString()} shown` : "No file selected";
+  updateSourceLink(file);
+  [$("download-csv"), $("download-dat")].forEach((button) => { button.disabled = !file || !state.rows.length || !state.yColumns.length; });
   renderPlot();
+}
+
+function updateSourceLink(file) {
+  const linkContainer = $("source-link");
+  linkContainer.replaceChildren();
+  if (!file) return;
+  const link = document.createElement("a");
+  link.href = `https://github.com/RostLab4-0/beamline-data/blob/main/Source/${file.relativePath.split("/").map(encodeURIComponent).join("/")}`;
+  link.target = "_blank";
+  link.rel = "noreferrer";
+  link.textContent = "Open source file in the private archive (lab access required) ↗";
+  linkContainer.append(link);
 }
 
 function renderYColumns() {
@@ -102,7 +133,11 @@ function renderPlot() {
   const axes = $("axes");
   grid.replaceChildren(); lines.replaceChildren(); axes.replaceChildren();
   const points = numericRows();
-  if (!points.length || !state.yColumns.length) { $("plot-note").textContent = "Select an x column and at least one y channel."; $("legend").replaceChildren(); return; }
+  if (!points.length || !state.yColumns.length) {
+    $("plot-note").textContent = state.rows.length ? "Select an x column and at least one y channel." : "This file is indexed, but its public preview is not included. Open the source file if you have lab access.";
+    $("legend").replaceChildren();
+    return;
+  }
   $("plot-note").textContent = `${points.length} sampled points · solid lines show selected channels`;
   const width = 900, height = 460, pad = { left: 68, right: 22, top: 18, bottom: 48 };
   const xValues = points.map((point) => point.x);
@@ -160,7 +195,9 @@ async function start() {
   } catch (error) { $("status").textContent = `Could not load archive index: ${error.message}`; $("status").classList.add("error"); }
 }
 
-[sourceSelect, yearSelect, tripSelect, fileSelect].forEach((select) => select.addEventListener("change", updateFilters));
+[sourceSelect, yearSelect, tripSelect].forEach((select) => select.addEventListener("change", updateFilters));
+fileSelect.addEventListener("change", loadFile);
+fileSearchInput.addEventListener("input", () => { state.fileSearch = fileSearchInput.value; updateFileOptions(); });
 xSelect.addEventListener("change", () => { state.xColumn = xSelect.value; renderPlot(); });
 $("zoom-in").addEventListener("click", () => { state.zoom = Math.min(12, state.zoom * 1.35); renderPlot(); });
 $("zoom-out").addEventListener("click", () => { state.zoom = Math.max(1, state.zoom / 1.35); state.offset = Math.min(state.offset, 1 - 1 / state.zoom); renderPlot(); });

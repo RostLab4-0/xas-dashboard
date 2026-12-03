@@ -4,13 +4,14 @@ This repository contains the public browser interface for the RostLab beamline a
 
 ## What it does
 
-- Browses the indexed `Source → Year → Trip → File` hierarchy.
+- Browses the approved `Source → Year → Trip → File` hierarchy (the full index contains 10,259 files).
 - Reads available columns from each representative file preview.
 - Lets a user choose an x column and one or more y channels, including auxiliary detector channels.
 - Plots selected channels with zoom, pan, and reset controls.
 - Downloads the displayed preview rows as CSV or whitespace-delimited `.dat` text with provenance comments.
+- Links each indexed file to its corresponding path in the private lab archive for authorized users.
 
-The public site contains a lightweight index and representative sampled rows. It does not publish the complete raw archive. Full raw files and the reproducible indexing/export tools belong in the restricted lab repositories.
+The public site contains the approved metadata index and representative sampled rows. It does not publish the complete raw archive. Full raw files and the reproducible indexing/export tools belong in the restricted lab repositories.
 
 ## Local preview
 

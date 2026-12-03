@@ -31,7 +31,12 @@
           <label>Trip<select id="trip"></select></label>
           <label>File<select id="file"></select></label>
         </div>
+        <div class="file-tools">
+          <label>Filter files in this trip<input id="file-search" type="search" placeholder="sample, element, or filename"></label>
+          <p class="hint">The index includes the approved archive metadata. Public plots use representative previews; source files remain in the private lab repository.</p>
+        </div>
         <div id="file-summary" class="file-summary"></div>
+        <div id="source-link" class="source-link"></div>
       </section>
 
       <section class="workspace">
@@ -78,7 +83,7 @@
       </section>
     </main>
 
-    <footer>Indexed files remain linked to their source archive path. Preview exports contain the sampled rows included in this public dashboard.</footer>
+    <footer>The public index covers the approved archive metadata. Plot and export previews are sampled; complete source files remain in the private lab repository.</footer>
     <script type="module" src="app.js"></script>
   </body>
 </html>
