@@ -1,4 +1,9 @@
-"""Create small, reviewable numeric previews from representative beamline files."""
+"""Create small, reviewable numeric previews from representative beamline files.
+
+The default selects one file for each detected format. ``--per-trip`` selects
+one file for each trip and detected format so the browser can cover the archive
+without publishing the complete raw files.
+"""
 
 from __future__ import annotations
 
@@ -77,19 +82,22 @@ def read_columns_and_rows(path: Path, file_format: str, max_points: int | None =
     return columns, sampled
 
 
-def build(source_root: Path, manifest_path: Path) -> dict:
+def build(source_root: Path, manifest_path: Path, per_trip: bool = False) -> dict:
     manifest = json.loads(manifest_path.read_text())
     previews: dict[str, dict] = {}
-    formats_seen: set[str] = set()
+    selected: set[tuple[str, ...]] = set()
     for trip in manifest["trips"]:
         for file in trip["files"]:
-            if file["format"] not in PREVIEW_FORMATS or file["format"] in formats_seen:
+            if file["format"] not in PREVIEW_FORMATS:
+                continue
+            selection_key = (trip["source"], trip["year"], trip["trip"], file["format"]) if per_trip else (file["format"],)
+            if selection_key in selected:
                 continue
             path = source_root / file["relativePath"]
             columns, rows = read_columns_and_rows(path, file["format"])
             if not columns or not rows:
                 continue
-            formats_seen.add(file["format"])
+            selected.add(selection_key)
             previews[file["relativePath"]] = {
                 "source": trip["source"],
                 "year": trip["year"],
@@ -106,8 +114,9 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path, help="Source directory containing Source/Year/Trip")
     parser.add_argument("manifest", type=Path, help="Archive manifest JSON")
     parser.add_argument("output", type=Path, help="Preview JSON output")
+    parser.add_argument("--per-trip", action="store_true", help="Include one representative preview per trip and detected format")
     args = parser.parse_args()
-    result = build(args.source, args.manifest)
+    result = build(args.source, args.manifest, args.per_trip)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n")
     print(json.dumps({"previews": len(result["previews"]), "formats": sorted({item["format"] for item in result["previews"].values()})}, indent=2))

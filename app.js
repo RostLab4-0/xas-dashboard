@@ -85,7 +85,8 @@ function loadFile() {
   state.offset = 0;
   const previewText = preview ? `${state.rows.length} preview rows` : "metadata only; preview not published";
   $("file-summary").textContent = file ? `${file.format} · ${file.bytes.toLocaleString()} bytes · ${previewText} · ${state.columns.length} columns` : "No file selected";
-  $("status").textContent = file ? `${state.manifest.summary.files.toLocaleString()} indexed files · ${visibleFiles().length.toLocaleString()} shown` : "No file selected";
+  const previewCount = Object.keys(state.previews?.previews ?? {}).length;
+  $("status").textContent = file ? `${state.manifest.summary.files.toLocaleString()} indexed files · ${previewCount} public previews · ${visibleFiles().length.toLocaleString()} shown` : "No file selected";
   updateSourceLink(file);
   [$("download-csv"), $("download-dat")].forEach((button) => { button.disabled = !file || !state.rows.length || !state.yColumns.length; });
   renderPlot();

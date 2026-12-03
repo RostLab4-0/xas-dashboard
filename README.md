@@ -5,7 +5,7 @@ This repository contains the public browser interface for the RostLab beamline a
 ## What it does
 
 - Browses the approved `Source → Year → Trip → File` hierarchy (the full index contains 10,259 files).
-- Reads available columns from each representative file preview.
+- Reads available columns from 17 representative previews covering the trips and supported formats that can be parsed locally.
 - Lets a user choose an x column and one or more y channels, including auxiliary detector channels.
 - Plots selected channels with zoom, pan, and reset controls.
 - Downloads the displayed preview rows as CSV or whitespace-delimited `.dat` text with provenance comments.
@@ -23,7 +23,17 @@ Open <http://127.0.0.1:4173/>. A local HTTP server is needed because the browser
 
 ## Data maintenance
 
-The JSON files at the repository root are generated from an approved archive using the indexing and preview scripts in the processing-tools repository. Do not edit the generated JSON by hand. Record the source archive version and generation date in the associated commit message.
+The JSON files at the repository root are generated from an approved archive using the indexing and preview scripts in this repository or the processing-tools repository. Do not edit the generated JSON by hand. Record the source archive version and generation date in the associated commit message.
+
+To create one preview for each trip and detected format:
+
+```sh
+python3 build_beamline_preview.py \
+  /path/to/private/Source \
+  /path/to/beamline-manifest.json \
+  beamline-previews.json \
+  --per-trip
+```
 
 ## Repository hygiene
 
