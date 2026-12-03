@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>RostLab beamline archive</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <header class="site-header">
+      <div>
+        <p class="eyebrow">RostLab · X-ray absorption spectroscopy</p>
+        <h1>Beamline archive explorer</h1>
+        <p class="lede">Browse indexed trips, choose the measured columns, and compare scan channels in one plot.</p>
+      </div>
+      <a class="download-link" href="beamline-manifest.json" download>Download index</a>
+    </header>
+
+    <main>
+      <section class="controls card" aria-labelledby="selection-heading">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">Archive navigation</p>
+            <h2 id="selection-heading">Choose a trip and file</h2>
+          </div>
+          <span id="status" class="status" role="status">Loading archive index…</span>
+        </div>
+        <div class="select-grid">
+          <label>Source<select id="source"></select></label>
+          <label>Year<select id="year"></select></label>
+          <label>Trip<select id="trip"></select></label>
+          <label>File<select id="file"></select></label>
+        </div>
+        <div id="file-summary" class="file-summary"></div>
+      </section>
+
+      <section class="workspace">
+        <aside class="card column-panel" aria-labelledby="columns-heading">
+          <p class="eyebrow">Manual column mapping</p>
+          <h2 id="columns-heading">Plot channels</h2>
+          <label>X axis<select id="x-column"></select></label>
+          <fieldset>
+            <legend>Y channels</legend>
+            <div id="y-columns" class="checkbox-list"></div>
+          </fieldset>
+          <p class="hint">Columns are read from the selected file. Auxiliary channels such as I0, It, Iref, and foil can be plotted beside the primary signal.</p>
+          <div class="button-row">
+            <button id="download-csv" type="button">Download CSV</button>
+            <button id="download-dat" type="button">Download Demeter/Larch .dat</button>
+          </div>
+        </aside>
+
+        <section class="card plot-card" aria-labelledby="plot-heading">
+          <div class="section-heading compact">
+            <div>
+              <p class="eyebrow">Measured values</p>
+              <h2 id="plot-heading">Selected spectra</h2>
+            </div>
+            <div class="plot-actions" aria-label="Plot navigation">
+              <button id="zoom-out" type="button" title="Zoom out">−</button>
+              <button id="zoom-in" type="button" title="Zoom in">+</button>
+              <button id="pan-left" type="button" title="Pan left">←</button>
+              <button id="pan-right" type="button" title="Pan right">→</button>
+              <button id="reset-view" type="button">Reset</button>
+            </div>
+          </div>
+          <div class="plot-wrap">
+            <svg id="plot" viewBox="0 0 900 460" role="img" aria-labelledby="plot-heading plot-description">
+              <desc id="plot-description">Line plot of selected beamline channels.</desc>
+              <g id="grid"></g>
+              <g id="lines"></g>
+              <g id="axes"></g>
+            </svg>
+          </div>
+          <div id="legend" class="legend"></div>
+          <p id="plot-note" class="hint">Select a file and at least one Y channel.</p>
+        </section>
+      </section>
+    </main>
+
+    <footer>Indexed files remain linked to their source archive path. Preview exports contain the sampled rows included in this public dashboard.</footer>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
