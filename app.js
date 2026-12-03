@@ -20,6 +20,7 @@ const fileSearchInput = $("file-search");
 const xSelect = $("x-column");
 const yList = $("y-columns");
 const colors = ["#36c2c7", "#e8a45d", "#b897ff", "#ee7187", "#79c77d", "#79aef2"];
+const dataVersion = "7d01261";
 
 function unique(values) { return [...new Set(values.filter(Boolean))]; }
 
@@ -190,7 +191,7 @@ function exportText(format) {
 
 async function start() {
   try {
-    const [manifestResponse, previewResponse] = await Promise.all([fetch("beamline-manifest.json"), fetch("beamline-previews.json")]);
+    const [manifestResponse, previewResponse] = await Promise.all([fetch(`beamline-manifest.json?v=${dataVersion}`), fetch(`beamline-previews.json?v=${dataVersion}`)]);
     state.manifest = await manifestResponse.json(); state.previews = await previewResponse.json();
     updateFilters();
   } catch (error) { $("status").textContent = `Could not load archive index: ${error.message}`; $("status").classList.add("error"); }
