@@ -18,7 +18,7 @@ The public site contains a lightweight index and representative sampled rows. It
 python3 -m http.server 4173
 ```
 
-Open <http://127.0.0.1:4173/>. A local HTTP server is needed because the browser fetches the JSON files from `data/`.
+Open <http://127.0.0.1:4173/>. A local HTTP server is needed because the browser fetches the JSON files from the repository root.
 
 ## Data maintenance
 
