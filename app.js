@@ -1,13 +1,18 @@
 const state = {
   manifest: null,
   previews: null,
+  catalog: {},
+  loadedPath: null,
+  loadNumber: 0,
+  scanData: null,
+  emptyNote: "",
   files: [],
   rows: [],
   columns: [],
   xColumn: "",
   yColumns: [],
   fileSearch: "",
-  previewsOnly: false,
+  plottableOnly: false,
   zoom: 1,
   offset: 0,
 };
@@ -19,6 +24,7 @@ const tripSelect = $("trip");
 const fileSelect = $("file");
 const fileSearchInput = $("file-search");
 const xSelect = $("x-column");
+const scanSelect = $("scan-block");
 const yList = $("y-columns");
 const colors = ["#36c2c7", "#e8a45d", "#b897ff", "#ee7187", "#79c77d", "#79aef2"];
 const dataVersion = "20261208";
@@ -50,7 +56,7 @@ function currentFile() {
 function visibleFiles() {
   const query = state.fileSearch.trim().toLowerCase();
   return state.files.filter((file) => (!query || file.name.toLowerCase().includes(query)) &&
-    (!state.previewsOnly || state.previews.previews[file.relativePath]));
+    (!state.plottableOnly || state.catalog[file.relativePath] || state.previews.previews[file.relativePath]));
 }
 
 function updateFilters() {
@@ -68,35 +74,93 @@ function updateFilters() {
 }
 
 function updateFileOptions() {
+  if (!state.manifest) return;
   const files = visibleFiles();
   const file = files.some((item) => item.relativePath === fileSelect.value) ? fileSelect.value :
-    (files.find((item) => state.previews.previews[item.relativePath]) ?? files[0])?.relativePath;
+    (files.find((item) => state.catalog[item.relativePath]) ?? files.find((item) => state.previews.previews[item.relativePath]) ?? files[0])?.relativePath;
   setOptions(fileSelect, files.map((item) => item.relativePath), file);
   Array.from(fileSelect.options).forEach((option, index) => {
-    option.textContent = `${files[index].name}${state.previews.previews[option.value] ? " · preview available" : " · metadata only"}`;
+    const quality = state.catalog[option.value] ? "full scan data" : state.previews.previews[option.value] ? "sampled preview" : "metadata only";
+    option.textContent = `${files[index].name} · ${quality}`;
   });
-  const count = state.files.filter((item) => state.previews.previews[item.relativePath]).length;
-  $("trip-coverage").textContent = `${count} plottable preview${count === 1 ? "" : "s"} of ${state.files.length.toLocaleString()} files in this trip. ${files.length ? "" : "No files match these filters."}`;
-  loadFile();
+  const full = state.files.filter((item) => state.catalog[item.relativePath]).length;
+  const sampled = state.files.filter((item) => !state.catalog[item.relativePath] && state.previews.previews[item.relativePath]).length;
+  $("trip-coverage").textContent = `This trip has ${state.files.length.toLocaleString()} files · ${full} with full scan data · ${sampled} with sampled previews only. ${files.length ? "" : "No files match these filters."}`;
+  $("status").textContent = `${state.manifest.summary.files.toLocaleString()} indexed files · ${files.length.toLocaleString()} shown in this trip`;
+  if (state.loadedPath !== fileSelect.value) loadFile();
 }
 
-function loadFile() {
+async function loadFile() {
   const file = currentFile();
-  const preview = file ? state.previews?.previews?.[file.relativePath] : null;
-  state.rows = preview?.rows ?? [];
-  state.columns = preview?.columns ?? file?.columns ?? [];
-  state.xColumn = state.columns.includes(xSelect.value) ? xSelect.value : state.columns.find((name) => /energy|ener|x/i.test(name)) ?? state.columns[0] ?? "";
+  const request = ++state.loadNumber;
+  state.loadedPath = fileSelect.value;
+  state.scanData = null;
+  scanSelect.replaceChildren();
+  $("scan-picker").hidden = true;
+  $("retry-file").hidden = true;
+  updateSourceLink(file);
+  if (!file) {
+    showTable(null, "No file selected", "Choose a file to see its measurements.");
+    return;
+  }
+  const asset = state.catalog[file.relativePath];
+  if (!asset) {
+    const preview = state.previews.previews[file.relativePath];
+    showTable(preview ?? {columns: file.columns}, preview ? `${preview.rows.length} sampled preview rows` : "Metadata only",
+      "This file has no published measurements. Lab members can open the linked source file.");
+    return;
+  }
+  showTable(null, "Loading full scan data…", "Reading the selected file’s measurements…");
+  try {
+    const response = await fetch(`scan-data/${asset}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    if (request !== state.loadNumber) return;
+    state.scanData = data;
+    scanSelect.add(new Option("Choose a scan block", ""));
+    data.blocks.forEach((block, index) => {
+      scanSelect.add(new Option(`Block ${index + 1} · #${block.scan} ${block.type} · ${block.rows.length} rows`, index));
+    });
+    $("scan-picker").hidden = data.blocks.length === 1;
+    scanSelect.value = data.blocks.length === 1 ? "0" : "";
+    selectScan();
+  } catch (error) {
+    if (request !== state.loadNumber) return;
+    state.scanData = null;
+    $("retry-file").hidden = false;
+    showTable(null, "Could not load full scan data", `Download failed (${error.message}). Use Retry loading scan.`);
+  }
+}
+
+function selectScan() {
+  const block = state.scanData.blocks[scanSelect.value];
+  if (!block) {
+    showTable(null, `${state.scanData.blocks.length} recorded scan blocks`, "Choose a scan block above to plot or export it.");
+    return;
+  }
+  showTable(block, `Scan #${block.scan} ${block.type} · ${block.rows.length} full-resolution rows`,
+    "This scan block recorded no measurement rows. Choose another block to plot.");
+}
+
+function showTable(table, summary, emptyNote) {
+  const file = currentFile();
+  state.rows = table?.rows ?? [];
+  state.columns = table?.columns ?? [];
+  state.emptyNote = emptyNote;
+  // Preserve the user's mapping until the next table has actually loaded.
+  if (state.columns.length) {
+    if (!state.columns.includes(state.xColumn)) state.xColumn = state.columns.find((name) => /energy/i.test(name)) ?? state.columns[0];
+    state.yColumns = state.yColumns.filter((name) => state.columns.includes(name));
+    if (!state.yColumns.length) state.yColumns = state.columns.filter((name) => /mu|it|i0|io|iref|foil|reference/i.test(name)).slice(0, 3);
+  }
   setOptions(xSelect, state.columns, state.xColumn);
-  state.yColumns = state.yColumns.filter((name) => state.columns.includes(name));
-  if (!state.yColumns.length) state.yColumns = state.columns.filter((name) => /mu|it|i0|io|iref|foil|reference/i.test(name)).slice(0, 3);
   renderYColumns();
   state.zoom = 1;
   state.offset = 0;
-  const previewText = preview ? `${state.rows.length} preview rows` : "metadata only; preview not published";
-  $("file-summary").textContent = file ? `${file.format} · ${file.bytes.toLocaleString()} bytes · ${previewText} · ${state.columns.length} columns` : "No file selected";
-  const previewCount = Object.keys(state.previews?.previews ?? {}).length;
-  $("status").textContent = file ? `${state.manifest.summary.files.toLocaleString()} indexed files · ${previewCount} public previews · ${visibleFiles().length.toLocaleString()} shown` : "No file selected";
-  updateSourceLink(file);
+  $("file-summary").textContent = file ? `${file.format} · ${file.bytes.toLocaleString()} bytes · ${summary}${state.columns.length ? ` · ${state.columns.length} columns` : ""}` : summary;
+  const kind = state.catalog[state.loadedPath] ? "scan" : "preview";
+  $("download-csv").textContent = `Download ${kind} CSV`;
+  $("download-dat").textContent = `Download ${kind} .dat (Demeter/Larch)`;
   renderPlot();
 }
 
@@ -143,16 +207,20 @@ function renderPlot() {
   const points = numericRows();
   [$("download-csv"), $("download-dat")].forEach((button) => { button.disabled = !points.length || !state.yColumns.length; });
   if (!points.length || !state.yColumns.length) {
-    $("plot-note").textContent = state.rows.length ? "Select an x column and at least one y channel." : "This file is indexed, but its public preview is not included. Open the source file if you have lab access.";
+    $("plot-note").textContent = state.rows.length ? "Select an x column and at least one y channel with numeric values." : state.emptyNote;
     $("legend").replaceChildren();
     return;
   }
-  $("plot-note").textContent = `${points.length} sampled points · solid lines show selected channels`;
+  $("plot-note").textContent = `${points.length} ${state.scanData ? "full-resolution" : "sampled"} points · solid lines show selected channels`;
   const width = 900, height = 460, pad = { left: 68, right: 22, top: 18, bottom: 48 };
-  const xValues = points.map((point) => point.x);
-  const allY = points.flatMap((point) => point.ys.filter(Number.isFinite));
-  const xMin = Math.min(...xValues), xMax = Math.max(...xValues);
-  const yMin = Math.min(...allY), yMax = Math.max(...allY);
+  let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
+  for (const point of points) {
+    xMin = Math.min(xMin, point.x); xMax = Math.max(xMax, point.x);
+    for (const value of point.ys) {
+      if (!Number.isFinite(value)) continue;
+      yMin = Math.min(yMin, value); yMax = Math.max(yMax, value);
+    }
+  }
   const span = (xMax - xMin || 1) / state.zoom;
   const start = xMin + state.offset * Math.max(0, xMax - xMin - span);
   const end = start + span;
@@ -197,16 +265,25 @@ function exportText(format) {
   const indexes = [state.columns.indexOf(state.xColumn), ...state.yColumns.map((name) => state.columns.indexOf(name))];
   const header = [state.xColumn, ...state.yColumns];
   const rows = state.rows.map((row) => indexes.map((index) => row[index] ?? ""));
-  const comments = [`# RostLab beamline archive preview`, `# Source: ${file.source}`, `# Year: ${file.year}`, `# Trip: ${file.trip}`, `# File: ${file.relativePath}`, `# Columns selected manually: ${header.join(", ")}`, `# Sampled preview rows; zoom does not change exported rows.`, `# Original column units retained; choose the matching energy units on import.`, `# No normalization, channel ratio, or background subtraction applied.`];
-  const body = format === "csv" ? [header.join(","), ...rows.map((row) => row.map((value) => String(value).replaceAll(",", "")).join(","))].join("\n") : [...comments, `# ${header.join("  ")}`, ...rows.map((row) => row.join("  "))].join("\n");
-  download(body + "\n", `${file.name || "spectrum"}.${format === "csv" ? "csv" : "dat"}`, format === "csv" ? "text/csv" : "text/plain");
+  const block = state.scanData?.blocks[scanSelect.value];
+  const blockNumber = Number(scanSelect.value) + 1;
+  const origin = block ? [`# Full scan block ${blockNumber}, SPEC #${block.scan} ${block.type}, ${rows.length} rows`, `# Source SHA-256: ${state.scanData.sourceSha256}`] : ["# Sampled preview rows"];
+  const comments = ["# RostLab beamline archive", `# Source: ${file.source}`, `# Year: ${file.year}`, `# Trip: ${file.trip}`, `# File: ${file.relativePath}`, ...origin, `# Columns selected manually: ${header.join(", ")}`, "# Zoom does not change exported rows.", "# Original column units retained; choose the matching energy units on import.", "# No normalization, channel ratio, or background subtraction applied."];
+  const body = format === "csv" ? [header.map((name) => /[,"\n]/.test(name) ? `"${name.replaceAll('"', '""')}"` : name).join(","), ...rows.map((row) => row.join(","))].join("\n") : [...comments, `# ${header.join("  ")}`, ...rows.map((row) => row.join("  "))].join("\n");
+  const name = block ? `${file.name}.block-${blockNumber}.scan-${block.scan}` : file.name;
+  download(body + "\n", `${name}.${format}`, format === "csv" ? "text/csv" : "text/plain");
 }
 
 async function start() {
   try {
-    const [manifestResponse, previewResponse] = await Promise.all([fetch(`beamline-manifest.json?v=${dataVersion}`), fetch(`beamline-previews.json?v=${dataVersion}`)]);
-    if (!manifestResponse.ok || !previewResponse.ok) throw new Error("Archive data request failed. Please reload the page.");
-    state.manifest = await manifestResponse.json(); state.previews = await previewResponse.json();
+    const [manifest, previews, catalog] = await Promise.all([
+      `beamline-manifest.json?v=${dataVersion}`, `beamline-previews.json?v=${dataVersion}`, "scan-data/index.json?v=20261208-scans"
+    ].map(async (url) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`Archive data request failed (HTTP ${response.status}). Please reload the page.`);
+      return response.json();
+    }));
+    state.manifest = manifest; state.previews = previews; state.catalog = catalog;
     updateFilters();
   } catch (error) { $("status").textContent = `Could not load archive index: ${error.message}`; $("status").classList.add("error"); }
 }
@@ -214,8 +291,10 @@ async function start() {
 [sourceSelect, yearSelect, tripSelect].forEach((select) => select.addEventListener("change", () => {
   state.fileSearch = ""; fileSearchInput.value = ""; updateFilters();
 }));
-$("previews-only").addEventListener("change", (event) => { state.previewsOnly = event.target.checked; updateFileOptions(); });
+$("previews-only").addEventListener("change", (event) => { state.plottableOnly = event.target.checked; updateFileOptions(); });
 fileSelect.addEventListener("change", loadFile);
+scanSelect.addEventListener("change", selectScan);
+$("retry-file").addEventListener("click", loadFile);
 fileSearchInput.addEventListener("input", () => { state.fileSearch = fileSearchInput.value; updateFileOptions(); });
 xSelect.addEventListener("change", () => { state.xColumn = xSelect.value; renderPlot(); });
 $("zoom-in").addEventListener("click", () => { state.zoom = Math.min(12, state.zoom * 1.35); renderPlot(); });

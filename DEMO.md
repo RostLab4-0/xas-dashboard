@@ -1,53 +1,28 @@
-# Demonstration guide — December 8, 2026
+# RostLab beamline archive demonstration
 
-## Current scope
+## Three-minute walkthrough
 
-The archive contains 10,259 files from 3 sources and 23 trips. The public
-dashboard indexes all of them and plots 17 representative files from 17 trips.
-The complete raw archive is in the private `beamline-data` repository. The
-index and sampled preview values are public with lab approval.
+1. Open the [archive explorer](https://rostlab4-0.github.io/xas-dashboard/?v=20261208-scans). Choose **APS → 2014 → GUP38672_2014-2_12-BM**. All 35 files in this trip have full scan data.
+2. Select **T1_Cu c .3**. The instrument recorded two scans in this file. Choose **Block 1 · #37 exafsscan**. Select **Energy** for X and **mu** for Y. Add **i0** to inspect the incident beam channel. The channels share a Y scale.
+3. Zoom in, pan, then download the scan CSV or `.dat`. The export contains all 483 rows of block 1 and the columns you selected. The `.dat` header identifies the source file and scan and retains the source units.
+4. Choose **Block 2 · #39 ascan**. This is a 51-row motor scan. Choose **sah** for X to see the motor-position scan. Each block keeps its own column labels.
+5. Switch to **SSRL → 2025 → 1-28-25_SSRL**. Its representative file is labeled **sampled preview**. Turn on **Plottable files only** to find files with measurements. Each indexed file also links to its original in the private lab archive.
 
-## Five-minute walkthrough
+## What the lab can inspect
 
-1. Open <https://rostlab4-0.github.io/xas-dashboard/?v=20261208>.
-2. Explain the source → year → trip → file navigation.
-3. Select APS → 2014 → GUP38672_2014-2_12-BM.
-4. Check **Plottable previews only**. Select `J14_Co a .1`.
-5. Select `Energy` for X. Choose one Y channel, then add `i0` to demonstrate
-   auxiliary channel inspection. All channels use the same Y scale.
-6. Use +, the pan arrows, and Reset. Point out the changing X-axis ticks.
-7. Download the preview CSV and `.dat`. The `.dat` includes source provenance
-   and preserves the original column values and units.
-8. Switch to SSRL → 2025 → 1-28-25_SSRL, then NSLS II → 2025 →
-   6-4-2025_NSLSII. Each selection uses the columns available in that file.
-9. Uncheck the preview filter to show the entire trip inventory and the link
-   to the private raw source (GitHub lab access required).
+| Coverage | Current release |
+| --- | --- |
+| Archive navigation | 10,259 indexed files, 23 trips, 3 sources |
+| Full-resolution plotting | One APS trip, 35 files, 37 recorded blocks, 16,264 acquisition rows |
+| Sampled plotting outside the full trip | 16 representative files in 16 additional trips |
+| Inventory only | Six trips currently have no public plot |
 
-## What to say
+One of the 37 blocks has no recorded rows. Selecting it shows the empty state and disables downloads. The other 36 include both spectroscopy and motor scans.
 
-“We have moved from a dashboard tied to one experiment to an archive browser
-organized by source, year, and trip. Users choose measured columns themselves.
-The current public prototype plots representative sampled files, while the
-complete raw collection is maintained in the private lab repository.”
+For the full trip, all 894,316 numeric table values were compared with the raw SPEC files. Both browser exports for scan #37 were checked against its 483 original rows after zooming in. These checks confirm numeric fidelity. Signal choice, energy units, and reproduction of a measured curve in Athena and Larch are the next scientific checks.
 
-## Current limits and next work
+## Next milestones
 
-- Files without published previews are searchable but do not plot yet.
-- Each preview parser currently reads the first detected data block. Multi-scan
-  SPEC block selection and comparison between files are still pending.
-- Preview sampling is for demonstration; it can miss narrow spectral features.
-  Full-resolution loading is needed for dependable scientific inspection.
-- CSV and `.dat` exports contain all loaded preview rows, regardless of zoom.
-  They are not full raw-file exports or processed absorption spectra.
-- Energy units and signal expressions must be verified on import into Athena
-  or Larch. ASCII download functionality is implemented; end-to-end scientific
-  validation in both applications is pending.
-- Next implement per-file/per-trip data loading, multi-file comparison, and
-  additional format support; then verify plots and exports against raw values.
-
-## Work-log description
-
-Improved archive navigation and preview discovery; fixed zoom/pan range
-calculation; added X-axis ticks and explicit preview export labels; checked
-navigation across APS, SSRL, and NSLS-II, empty search results, export button
-state, and actual CSV/ASCII downloads. Record the actual time worked.
+1. Validate the same scan independently in Athena and Larch using the original energy units and the same measured signal.
+2. Expand full-resolution coverage to APS MRCAT, NSLS-II column ASCII, and SSRL MicroEXAFS, with source-to-export comparisons for each format. Review unmatched file layouts before assigning column names.
+3. Let users overlay the same channel from multiple sample files in a trip. Review the comparison with William before extending it across trips.

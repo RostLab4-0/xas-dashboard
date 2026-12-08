@@ -33,11 +33,13 @@
         </div>
         <div class="file-tools">
           <label>Filter files in this trip<input id="file-search" type="search" placeholder="sample, element, or filename"></label>
-          <p class="hint">The index includes the approved archive metadata. Public plots use representative previews; source files remain in the private lab repository.</p>
+          <p class="hint">Files are labeled by available data. Full scans include every measured row of the selected block. Previews contain sampled rows.</p>
         </div>
-        <label class="preview-filter"><input id="previews-only" type="checkbox"> Plottable previews only</label>
+        <label class="preview-filter"><input id="previews-only" type="checkbox"> Plottable files only</label>
         <p id="trip-coverage" class="hint" role="status"></p>
         <div id="file-summary" class="file-summary"></div>
+        <label id="scan-picker" hidden>Scan block<select id="scan-block"></select></label>
+        <button id="retry-file" type="button" hidden>Retry loading scan</button>
         <div id="source-link" class="source-link"></div>
       </section>
 
@@ -86,7 +88,7 @@
       </section>
     </main>
 
-    <footer>The public index covers the approved archive metadata. Plot and export previews are sampled; complete source files remain in the private lab repository.</footer>
-    <script type="module" src="app.js?v=20261208"></script>
+    <footer>Source files are held in the private lab archive. Public downloads contain the selected columns from the full scan block or sampled preview shown above.</footer>
+    <script type="module" src="app.js?v=20261208-scans"></script>
   </body>
 </html>
