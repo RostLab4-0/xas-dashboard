@@ -15,6 +15,8 @@ This repository contains the public browser interface for the RostLab beamline a
 
 See [DEMO.md](DEMO.md) for the presentation walkthrough and current limitations.
 
+The header photograph shows the Advanced Photon Source at Argonne, photographed by Alyssa Haroldsen in 2014 and released under CC0. The dashboard serves a resized WebP and the Geist font locally. [Original photograph](https://commons.wikimedia.org/wiki/File:APS_Synchrotron.jpg) · [Font license](assets/Geist-OFL.txt)
+
 The site serves approved metadata, sampled previews, and derived numeric scan tables. Original files are stored in the private lab archive.
 
 ## Local preview

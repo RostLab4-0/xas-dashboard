@@ -26,7 +26,7 @@ const fileSearchInput = $("file-search");
 const xSelect = $("x-column");
 const scanSelect = $("scan-block");
 const yList = $("y-columns");
-const colors = ["#36c2c7", "#e8a45d", "#b897ff", "#ee7187", "#79c77d", "#79aef2"];
+const colors = ["#007579", "#6250a4", "#a82d60", "#397134", "#225d97", "#b4471b"];
 const dataVersion = "20261208";
 
 function unique(values) { return [...new Set(values.filter(Boolean))]; }
@@ -85,8 +85,13 @@ function updateFileOptions() {
   });
   const full = state.files.filter((item) => state.catalog[item.relativePath]).length;
   const sampled = state.files.filter((item) => !state.catalog[item.relativePath] && state.previews.previews[item.relativePath]).length;
-  $("trip-coverage").textContent = `This trip has ${state.files.length.toLocaleString()} files · ${full} with full scan data · ${sampled} with sampled previews only. ${files.length ? "" : "No files match these filters."}`;
-  $("status").textContent = `${state.manifest.summary.files.toLocaleString()} indexed files · ${files.length.toLocaleString()} shown in this trip`;
+  const total = state.files.length;
+  const coverage = [full, sampled, total - full - sampled];
+  const kinds = ["full data", "sampled", "metadata only"];
+  const counts = coverage.map((count, i) => count ? `${count.toLocaleString()} ${kinds[i]}` : "").filter(Boolean);
+  $("trip-coverage").textContent = full === total && total > 0 ? `Full scan data for all ${total.toLocaleString()} files.` : counts.join(" · ");
+  Array.from($("coverage-bar").children).forEach((part, i) => { part.style.flexGrow = coverage[i]; });
+  $("status").textContent = files.length === total ? "" : `${files.length.toLocaleString()} files match your filters.`;
   if (state.loadedPath !== fileSelect.value) loadFile();
 }
 
@@ -157,7 +162,8 @@ function showTable(table, summary, emptyNote) {
   renderYColumns();
   state.zoom = 1;
   state.offset = 0;
-  $("file-summary").textContent = file ? `${file.format} · ${file.bytes.toLocaleString()} bytes · ${summary}${state.columns.length ? ` · ${state.columns.length} columns` : ""}` : summary;
+  $("plot-heading").textContent = file?.name ?? "Selected spectrum";
+  $("file-summary").textContent = file ? `${file.format.toUpperCase()} · ${summary}${state.columns.length ? ` · ${state.columns.length} columns` : ""} · ${file.bytes.toLocaleString()} bytes` : summary;
   const kind = state.catalog[state.loadedPath] ? "scan" : "preview";
   $("download-csv").textContent = `Download ${kind} CSV`;
   $("download-dat").textContent = `Download ${kind} .dat (Demeter/Larch)`;
@@ -172,12 +178,13 @@ function updateSourceLink(file) {
   link.href = `https://github.com/RostLab4-0/beamline-data/blob/main/Source/${file.relativePath.split("/").map(encodeURIComponent).join("/")}`;
   link.target = "_blank";
   link.rel = "noreferrer";
-  link.textContent = "Open source file in the private archive (lab access required) ↗";
+  link.textContent = "Private source file ↗";
+  link.title = "Open the original file on GitHub (lab access required)";
   linkContainer.append(link);
 }
 
 function renderYColumns() {
-  yList.replaceChildren(...state.columns.map((name, index) => {
+  yList.replaceChildren(...state.columns.map((name) => {
     const label = document.createElement("label");
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
@@ -188,7 +195,6 @@ function renderYColumns() {
       renderPlot();
     });
     label.append(checkbox, document.createTextNode(name));
-    label.dataset.color = colors[index % colors.length];
     return label;
   }));
 }
@@ -205,14 +211,19 @@ function renderPlot() {
   const axes = $("axes");
   grid.replaceChildren(); lines.replaceChildren(); axes.replaceChildren();
   const points = numericRows();
-  [$("download-csv"), $("download-dat")].forEach((button) => { button.disabled = !points.length || !state.yColumns.length; });
+  document.querySelectorAll(".exports button, .plot-actions button").forEach((button) => { button.disabled = !points.length; });
+  $("plot-empty").hidden = points.length > 0;
   if (!points.length || !state.yColumns.length) {
-    $("plot-note").textContent = state.rows.length ? "Select an x column and at least one y channel with numeric values." : state.emptyNote;
+    $("plot-empty").textContent = state.rows.length ? "Choose at least one numeric Y channel below to draw the spectrum." : state.emptyNote;
+    $("plot-note").textContent = "";
     $("legend").replaceChildren();
     return;
   }
-  $("plot-note").textContent = `${points.length} ${state.scanData ? "full-resolution" : "sampled"} points · solid lines show selected channels`;
-  const width = 900, height = 460, pad = { left: 68, right: 22, top: 18, bottom: 48 };
+  $("plot-note").textContent = `${points.length.toLocaleString()} ${state.scanData ? "full-resolution" : "sampled"} points`;
+  const plot = $("plot");
+  const width = plot.clientWidth, height = plot.clientHeight;
+  plot.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  const pad = { left: 66, right: 32, top: 16, bottom: 48 };
   let xMin = Infinity, xMax = -Infinity, yMin = Infinity, yMax = -Infinity;
   for (const point of points) {
     xMin = Math.min(xMin, point.x); xMax = Math.max(xMax, point.x);
@@ -226,6 +237,7 @@ function renderPlot() {
   const end = start + span;
   const x = (value) => pad.left + ((value - start) / (end - start)) * (width - pad.left - pad.right);
   const y = (value) => height - pad.bottom - ((value - yMin) / (yMax - yMin || 1)) * (height - pad.top - pad.bottom);
+  const xIntervals = width < 420 ? 2 : 4;
   for (let i = 0; i <= 4; i += 1) {
     const yy = pad.top + i * ((height - pad.top - pad.bottom) / 4);
     const line = document.createElementNS("http://www.w3.org/2000/svg", "line");
@@ -234,15 +246,15 @@ function renderPlot() {
   }
   const axis = document.createElementNS("http://www.w3.org/2000/svg", "line"); axis.setAttribute("x1", pad.left); axis.setAttribute("x2", width - pad.right); axis.setAttribute("y1", height - pad.bottom); axis.setAttribute("y2", height - pad.bottom); axis.setAttribute("class", "axis-line"); axes.append(axis);
   const xLabel = document.createElementNS("http://www.w3.org/2000/svg", "text"); xLabel.setAttribute("x", width / 2); xLabel.setAttribute("y", height - 12); xLabel.setAttribute("text-anchor", "middle"); xLabel.setAttribute("class", "axis-label"); xLabel.textContent = state.xColumn; axes.append(xLabel);
-  for (let i = 0; i <= 4; i += 1) {
+  for (let i = 0; i <= xIntervals; i += 1) {
     const tick = document.createElementNS("http://www.w3.org/2000/svg", "text");
-    tick.setAttribute("x", x(start + i * span / 4)); tick.setAttribute("y", height - 30);
+    tick.setAttribute("x", x(start + i * span / xIntervals)); tick.setAttribute("y", height - 30);
     tick.setAttribute("text-anchor", "middle"); tick.setAttribute("class", "axis-label");
-    tick.textContent = (start + i * span / 4).toPrecision(6); axes.append(tick);
+    tick.textContent = (start + i * span / xIntervals).toPrecision(6); axes.append(tick);
   }
   $("legend").replaceChildren();
   state.yColumns.forEach((name, seriesIndex) => {
-    const index = state.columns.indexOf(name);
+    const color = colors[seriesIndex % colors.length];
     let path = "";
     points.forEach((point) => {
       if (point.x < start || point.x > end) return;
@@ -250,9 +262,9 @@ function renderPlot() {
       if (!Number.isFinite(value)) return;
       path += `${path ? "L" : "M"}${x(point.x).toFixed(2)} ${y(value).toFixed(2)} `;
     });
-    const element = document.createElementNS("http://www.w3.org/2000/svg", "path"); element.setAttribute("d", path); element.setAttribute("class", "data-line"); element.setAttribute("stroke", colors[index % colors.length]); lines.append(element);
+    const element = document.createElementNS("http://www.w3.org/2000/svg", "path"); element.setAttribute("d", path); element.setAttribute("class", "data-line"); element.setAttribute("stroke", color); lines.append(element);
     const label = document.createElement("span"); label.className = "legend-item";
-    const swatch = document.createElement("i"); swatch.className = "legend-swatch"; swatch.style.background = colors[index % colors.length];
+    const swatch = document.createElement("i"); swatch.className = "legend-swatch"; swatch.style.background = color;
     label.append(swatch, document.createTextNode(name)); $("legend").append(label);
   });
 }
@@ -284,8 +296,15 @@ async function start() {
       return response.json();
     }));
     state.manifest = manifest; state.previews = previews; state.catalog = catalog;
+    for (const field of ["files", "trips", "sources"]) {
+      $(`count-${field}`).textContent = manifest.summary[field].toLocaleString();
+    }
     updateFilters();
-  } catch (error) { $("status").textContent = `Could not load archive index: ${error.message}`; $("status").classList.add("error"); }
+  } catch (error) {
+    state.emptyNote = "Could not load the archive. Reload this page to try again.";
+    $("status").textContent = `Could not load archive index: ${error.message}`; $("status").classList.add("error");
+    renderPlot();
+  }
 }
 
 [sourceSelect, yearSelect, tripSelect].forEach((select) => select.addEventListener("change", () => {
@@ -304,4 +323,6 @@ $("pan-right").addEventListener("click", () => { state.offset = Math.min(1, stat
 $("reset-view").addEventListener("click", () => { state.zoom = 1; state.offset = 0; renderPlot(); });
 $("download-csv").addEventListener("click", () => exportText("csv"));
 $("download-dat").addEventListener("click", () => exportText("dat"));
+new ResizeObserver(() => { if (state.manifest) renderPlot(); }).observe($("plot"));
+if (window.matchMedia("(max-width: 760px)").matches) $("archive-browser").open = false;
 start();

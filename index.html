@@ -3,92 +3,111 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>RostLab beamline archive</title>
-    <link rel="stylesheet" href="styles.css?v=20261208">
+    <meta name="description" content="Explore RostLab beamline trips, inspect measured XAS channels, and export selected scan data.">
+    <title>Beamline archive · RostLab</title>
+    <link rel="preload" href="assets/geist.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="styles.css?v=20261208-archive">
   </head>
   <body>
-    <header class="site-header">
-      <div>
-        <p class="eyebrow">RostLab · X-ray absorption spectroscopy</p>
-        <h1>Beamline archive explorer</h1>
-        <p class="lede">Browse indexed trips, choose the measured columns, and compare scan channels in one plot.</p>
-      </div>
-      <a class="download-link" href="beamline-manifest.json" download>Download index</a>
+    <a class="skip-link" href="#workspace">Skip to the explorer</a>
+    <header class="masthead">
+      <nav class="shell topbar" aria-label="Main navigation">
+        <a class="wordmark" href="./"><span class="mark" aria-hidden="true"><i></i></span>RostLab</a>
+        <div class="nav-actions">
+          <a href="#workspace" aria-current="page">Explorer</a>
+          <a href="https://github.com/RostLab4-0/xas-dashboard/blob/main/DEMO.md">Demo guide <span aria-hidden="true">↗</span></a>
+          <a class="download-index" href="beamline-manifest.json" download>Download index <span aria-hidden="true">↓</span></a>
+        </div>
+      </nav>
     </header>
 
-    <main>
-      <section class="controls card" aria-labelledby="selection-heading">
-        <div class="section-heading">
-          <div>
-            <p class="eyebrow">Archive navigation</p>
-            <h2 id="selection-heading">Choose a trip and file</h2>
-          </div>
-          <span id="status" class="status" role="status">Loading archive index…</span>
+    <div class="shell">
+      <section class="cover" aria-labelledby="archive-title">
+        <div class="cover-copy">
+          <p class="kicker">X-ray absorption spectroscopy</p>
+          <h1 id="archive-title">Beamline archive</h1>
+          <dl class="metrics" aria-label="Archive coverage">
+            <div><dt>Indexed files</dt><dd id="count-files">—</dd></div>
+            <div><dt>Trips</dt><dd id="count-trips">—</dd></div>
+            <div><dt>Sources</dt><dd id="count-sources">—</dd></div>
+          </dl>
         </div>
-        <div class="select-grid">
-          <label>Source<select id="source"></select></label>
-          <label>Year<select id="year"></select></label>
+        <figure class="cover-photo">
+          <img src="assets/aps-synchrotron.webp" width="1000" height="750" alt="Beam pipes and diagnostic equipment inside the Advanced Photon Source synchrotron.">
+          <figcaption><a href="https://commons.wikimedia.org/wiki/File:APS_Synchrotron.jpg">Advanced Photon Source · Argonne <span aria-hidden="true">↗</span></a></figcaption>
+        </figure>
+      </section>
+
+      <main id="workspace" class="workspace" tabindex="-1">
+        <details class="panel archive-panel" id="archive-browser" open>
+          <summary><h2>Archive browser</h2></summary>
+          <div class="archive-fields">
+          <div class="field-pair">
+            <label>Source<select id="source"></select></label>
+            <label>Year<select id="year"></select></label>
+          </div>
           <label>Trip<select id="trip"></select></label>
+          <label>Filter files in this trip<input id="file-search" type="search" placeholder="Search filenames"></label>
+          <label class="check-filter"><input id="previews-only" type="checkbox"> Plottable files only</label>
           <label>File<select id="file"></select></label>
-        </div>
-        <div class="file-tools">
-          <label>Filter files in this trip<input id="file-search" type="search" placeholder="sample, element, or filename"></label>
-          <p class="hint">Files are labeled by available data. Full scans include every measured row of the selected block. Previews contain sampled rows.</p>
-        </div>
-        <label class="preview-filter"><input id="previews-only" type="checkbox"> Plottable files only</label>
-        <p id="trip-coverage" class="hint" role="status"></p>
-        <div id="file-summary" class="file-summary"></div>
-        <label id="scan-picker" hidden>Scan block<select id="scan-block"></select></label>
-        <button id="retry-file" type="button" hidden>Retry loading scan</button>
-        <div id="source-link" class="source-link"></div>
-      </section>
-
-      <section class="workspace">
-        <aside class="card column-panel" aria-labelledby="columns-heading">
-          <p class="eyebrow">Manual column mapping</p>
-          <h2 id="columns-heading">Plot channels</h2>
-          <label>X axis<select id="x-column"></select></label>
-          <fieldset>
-            <legend>Y channels</legend>
-            <div id="y-columns" class="checkbox-list"></div>
-          </fieldset>
-          <p class="hint">Columns are read from the selected file. Auxiliary channels such as I0, It, Iref, and foil can be plotted beside the primary signal.</p>
-          <p class="hint">Channels share one Y scale. Different signal magnitudes can make smaller channels appear flat.</p>
-          <div class="button-row">
-            <button id="download-csv" type="button" disabled>Download preview CSV</button>
-            <button id="download-dat" type="button" disabled>Download preview .dat (Demeter/Larch)</button>
+          <label id="scan-picker" hidden>Scan block<select id="scan-block"></select></label>
+          <button id="retry-file" type="button" hidden>Retry loading scan</button>
+          <div class="coverage">
+            <p id="trip-coverage" class="hint" role="status"></p>
+            <div id="coverage-bar" aria-hidden="true"><i></i><i></i><i></i></div>
           </div>
-        </aside>
+          <span id="status" class="hint" role="status">Loading archive index…</span>
+          </div>
+        </details>
 
-        <section class="card plot-card" aria-labelledby="plot-heading">
-          <div class="section-heading compact">
-            <div>
-              <p class="eyebrow">Measured values</p>
-              <h2 id="plot-heading">Selected spectra</h2>
+        <div class="analysis">
+          <section class="panel plot-card" aria-labelledby="plot-heading">
+            <div class="plot-header">
+              <div class="plot-title">
+                <p class="overline">Spectrum viewer</p>
+                <h2 id="plot-heading">Selected spectrum</h2>
+              </div>
+              <div class="plot-actions" role="group" aria-label="Plot navigation">
+                <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
+                <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
+                <button id="pan-left" type="button" aria-label="Pan left" title="Pan left">←</button>
+                <button id="pan-right" type="button" aria-label="Pan right" title="Pan right">→</button>
+                <button id="reset-view" type="button">Reset</button>
+              </div>
             </div>
-            <div class="plot-actions" aria-label="Plot navigation">
-              <button id="zoom-out" type="button" title="Zoom out">−</button>
-              <button id="zoom-in" type="button" title="Zoom in">+</button>
-              <button id="pan-left" type="button" title="Pan left">←</button>
-              <button id="pan-right" type="button" title="Pan right">→</button>
-              <button id="reset-view" type="button">Reset</button>
+            <p id="file-summary" class="file-summary" role="status"></p>
+            <div class="plot-wrap">
+              <svg id="plot" viewBox="0 0 900 300" role="img" aria-labelledby="plot-heading plot-description">
+                <desc id="plot-description">Measured values of the selected channels plotted against the chosen X column.</desc>
+                <g id="grid"></g><g id="lines"></g><g id="axes"></g>
+              </svg>
+              <p id="plot-empty" hidden></p>
             </div>
-          </div>
-          <div class="plot-wrap">
-            <svg id="plot" viewBox="0 0 900 460" role="img" aria-labelledby="plot-heading plot-description">
-              <desc id="plot-description">Line plot of selected beamline channels.</desc>
-              <g id="grid"></g>
-              <g id="lines"></g>
-              <g id="axes"></g>
-            </svg>
-          </div>
-          <div id="legend" class="legend"></div>
-          <p id="plot-note" class="hint">Select a file and at least one Y channel.</p>
-        </section>
-      </section>
-    </main>
+            <div class="plot-key"><div id="legend" class="legend"></div><p id="plot-note" class="hint"></p></div>
+            <div class="plot-footer">
+              <div id="source-link"></div>
+              <div class="exports">
+                <button id="download-csv" type="button" disabled>Download CSV</button>
+                <button id="download-dat" type="button" disabled>Download .dat</button>
+              </div>
+            </div>
+          </section>
 
-    <footer>Source files are held in the private lab archive. Public downloads contain the selected columns from the full scan block or sampled preview shown above.</footer>
-    <script type="module" src="app.js?v=20261208-scans"></script>
+          <section class="panel column-panel" aria-labelledby="columns-heading">
+            <h2 id="columns-heading">Plot channels</h2>
+            <div class="channel-grid">
+              <label>X axis<select id="x-column"></select></label>
+              <fieldset>
+                <legend>Y channels</legend>
+                <div id="y-columns" class="checkbox-list"></div>
+              </fieldset>
+            </div>
+            <p class="hint">Selected channels share a Y scale. Add an incident beam or foil channel to inspect it alongside the signal.</p>
+          </section>
+        </div>
+      </main>
+      <footer><span>RostLab · Beamline archive</span><span>Original files are held in the private lab archive.</span></footer>
+    </div>
+    <script type="module" src="app.js?v=20261208-archive"></script>
   </body>
 </html>
