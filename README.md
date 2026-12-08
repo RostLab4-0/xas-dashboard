@@ -10,6 +10,9 @@ This repository contains the public browser interface for the RostLab beamline a
 - Plots selected channels with zoom, pan, and reset controls.
 - Downloads the displayed preview rows as CSV or whitespace-delimited `.dat` text with provenance comments.
 - Links each indexed file to its corresponding path in the private lab archive for authorized users.
+- Marks preview availability and can filter the file list to plottable previews.
+
+See [DEMO.md](DEMO.md) for the presentation walkthrough and current limitations.
 
 The public site contains the approved metadata index and representative sampled rows. It does not publish the complete raw archive. Full raw files and the reproducible indexing/export tools belong in the restricted lab repositories.
 

@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>RostLab beamline archive</title>
-    <link rel="stylesheet" href="styles.css?v=7d01261">
+    <link rel="stylesheet" href="styles.css?v=20261208">
   </head>
   <body>
     <header class="site-header">
@@ -35,6 +35,8 @@
           <label>Filter files in this trip<input id="file-search" type="search" placeholder="sample, element, or filename"></label>
           <p class="hint">The index includes the approved archive metadata. Public plots use representative previews; source files remain in the private lab repository.</p>
         </div>
+        <label class="preview-filter"><input id="previews-only" type="checkbox"> Plottable previews only</label>
+        <p id="trip-coverage" class="hint" role="status"></p>
         <div id="file-summary" class="file-summary"></div>
         <div id="source-link" class="source-link"></div>
       </section>
@@ -49,9 +51,10 @@
             <div id="y-columns" class="checkbox-list"></div>
           </fieldset>
           <p class="hint">Columns are read from the selected file. Auxiliary channels such as I0, It, Iref, and foil can be plotted beside the primary signal.</p>
+          <p class="hint">Channels share one Y scale. Different signal magnitudes can make smaller channels appear flat.</p>
           <div class="button-row">
-            <button id="download-csv" type="button">Download CSV</button>
-            <button id="download-dat" type="button">Download Demeter/Larch .dat</button>
+            <button id="download-csv" type="button" disabled>Download preview CSV</button>
+            <button id="download-dat" type="button" disabled>Download preview .dat (Demeter/Larch)</button>
           </div>
         </aside>
 
@@ -84,6 +87,6 @@
     </main>
 
     <footer>The public index covers the approved archive metadata. Plot and export previews are sampled; complete source files remain in the private lab repository.</footer>
-    <script type="module" src="app.js?v=7d01261"></script>
+    <script type="module" src="app.js?v=20261208"></script>
   </body>
 </html>
